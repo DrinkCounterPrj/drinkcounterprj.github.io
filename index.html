@@ -27,6 +27,7 @@ label{width:100%;font-weight:600;font-size:15px;color:var(--soft)}
 input{flex:1 1 200px;font:inherit;font-size:17px;padding:13px 16px;min-height:52px;border:1.5px solid var(--line);border-radius:14px;background:transparent;color:var(--ink)}
 input:focus,button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 button{font:600 16px Inter,sans-serif;min-height:52px;padding:0 22px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);cursor:pointer}
+button.gross{width:100%;min-height:62px;font-size:19px;background:var(--coral);color:#141518}
 button.leise{background:transparent;color:var(--soft);border:1.5px solid var(--line)}
 #karte{margin-top:22px}
 #karte[hidden]{display:none}
@@ -40,6 +41,8 @@ button.leise{background:transparent;color:var(--soft);border:1.5px solid var(--l
 .daten b{display:block;font:600 17px Sora,sans-serif}
 .qr{background:#fff;margin:18px 22px 22px;border-radius:16px;padding:14px}
 .qr img{display:block;width:100%;max-width:300px;margin:auto;image-rendering:pixelated}
+.tipp{margin:12px 2px 0;font-size:16px}
+.tipp:empty{display:none}
 .aktion{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .schritte{margin-top:34px}
 .schritte h3{font-size:22px;margin-bottom:14px}
@@ -64,11 +67,13 @@ button.leise{background:transparent;color:var(--soft);border:1.5px solid var(--l
 <div class="daten"><div><small>Nummer</small><b id="kNr"></b></div><div><small>Gültig</small><b>Für immer</b></div></div></div>
 <div class="qr"><img id="qr" alt="QR-Code des Ausweises"></div>
 </div>
+<div class="aktion"><button id="sichern" type="button" class="gross">QR-Code speichern</button></div>
+<p class="tipp" id="tipp" role="status"></p>
 <div class="aktion"><button id="neu" type="button" class="leise">Anderen Namen</button></div>
 </section>
 <section class="schritte">
 <h3>So geht's weiter</h3>
-<div class="schritt"><i>1</i><p>QR-Code lange antippen und „In Fotos sichern“ wählen, oder einfach einen Screenshot machen.</p></div>
+<div class="schritt"><i>1</i><p>Auf „QR-Code speichern“ tippen<span id="ios" hidden> und dann im Menü „Bild sichern“ wählen</span>. Ein Screenshot geht auch.</p></div>
 <div class="schritt"><i>2</i><p>In deiner Wallet-App eine neue Karte anlegen und das Foto als QR-Code übernehmen. Das Foto allein reicht auch.</p></div>
 <div class="schritt"><i>3</i><p>Einmal am Drink Counter scannen. Du wirst automatisch angelegt.</p></div>
 <p class="hinweis">Jeder Ausweis bekommt eine zufällige Nummer, damit niemand einen anderen überschreibt. Erstelle nur einen Ausweis und nutze ihn dauerhaft: Ein zweiter wäre eine neue Person mit eigenem Zählerstand. Dein Name bleibt auf deinem Handy, die Seite speichert nichts.</p>
@@ -91,9 +96,41 @@ $('f').addEventListener('submit',e=>{
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
   for(let r=0;r<m;r++)for(let s=0;s<m;s++)if(q.isDark(r,s))x.fillRect((s+4)*k,(r+4)*k,k,k);
   $('qr').src=c.toDataURL('image/png');
+  bildBauen(c,name,nr);$('tipp').textContent='';
   $('kName').textContent=name;
   $('kNr').textContent=nr;
   $('karte').hidden=false;$('karte').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+});
+// Fertiges Bild fuer die Galerie: Name, Nummer und grosser QR-Code
+const apfel=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+$('ios').hidden=!apfel;
+let datei=null;
+function bildBauen(qr,name,nr){
+  datei=null;
+  const c=document.createElement('canvas');c.width=1080;c.height=1500;
+  const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,1080,1500);
+  x.fillStyle='#ff5a36';x.fillRect(0,0,1080,150);
+  x.textAlign='center';x.textBaseline='middle';
+  x.fillStyle='#fff';x.font='800 60px Sora,sans-serif';x.fillText('Drink Counter',540,78);
+  x.fillStyle='#141518';let g=110;
+  do{x.font='800 '+g+'px Sora,sans-serif';g-=4}while(x.measureText(name).width>960&&g>30);
+  x.fillText(name,540,270);
+  x.fillStyle='#5d6068';x.font='600 42px Inter,sans-serif';x.fillText('Nummer '+nr,540,370);
+  x.imageSmoothingEnabled=false;x.drawImage(qr,40,440,1000,1000);
+  c.toBlob(b=>{datei=new File([b],'Drink-Counter-Ausweis.png',{type:'image/png'})},'image/png');
+}
+$('sichern').addEventListener('click',async()=>{
+  if(!datei)return;
+  if(apfel&&navigator.canShare&&navigator.canShare({files:[datei]})){
+    $('tipp').textContent='Im Menü jetzt auf „Bild sichern“ tippen.';
+    try{await navigator.share({files:[datei]});$('tipp').textContent='Fertig. Hast du „Bild sichern“ gewählt, ist der Ausweis jetzt in deinen Fotos.'}
+    catch(e){$('tipp').textContent=e.name==='AbortError'?'Noch nicht gespeichert. Tipp nochmal auf den Knopf und wähl „Bild sichern“.':'Das hat nicht geklappt. Mach stattdessen einen Screenshot.'}
+    return;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(datei);a.download=datei.name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  $('tipp').textContent='Gespeichert. Du findest das Bild in deiner Galerie oder unter „Downloads“.';
 });
 $('neu').addEventListener('click',()=>{$('karte').hidden=true;$('name').value='';$('name').focus();});
 </script>
